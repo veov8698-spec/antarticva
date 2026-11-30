@@ -10,8 +10,7 @@ import { patchAtmosphere } from "../render/atmosphere";
 import { clamp, lerp } from "../core/noise";
 
 import explorerUrl from "../../assets/character/explorer_new.glb";
-import idleAnimData from "../../assets/character/locomotion/idle.anim.json";
-import injuredIdleUrl from "../../assets/character/locomotion/injured_idle.fbx";
+import idleUrl from "../../assets/character/locomotion/idle.fbx";
 import walkingUrl from "../../assets/character/locomotion/walking.fbx";
 import runningUrl from "../../assets/character/locomotion/running.fbx";
 import jumpUrl from "../../assets/character/locomotion/jump.fbx";
@@ -239,23 +238,6 @@ function buildSourceFromObject(srcRoot: THREE.Object3D, srcClip: THREE.Animation
   return { duration: srcClip.duration, world, parentWorld, hipWorldPos, hipParentMatrix, hipParentQuat, tracks };
 }
 
-function buildSourceFromJson(data: typeof idleAnimData): SourceRetargetInput {
-  const world = new Map<string, THREE.Quaternion>();
-  const parentWorld = new Map<string, THREE.Quaternion>();
-  for (const [k, q] of Object.entries(data.world)) world.set(k, new THREE.Quaternion(q[0], q[1], q[2], q[3]));
-  for (const [k, q] of Object.entries(data.parentWorld)) parentWorld.set(k, new THREE.Quaternion(q[0], q[1], q[2], q[3]));
-
-  const hipWorldPos = new THREE.Vector3(data.hipWorldPos[0], data.hipWorldPos[1], data.hipWorldPos[2]);
-  const hipParentMatrix = new THREE.Matrix4().fromArray(data.hipParentElems);
-  const hipParentQuat = new THREE.Quaternion().copy(parentWorld.get("Hips") ?? new THREE.Quaternion());
-  const tracks: SourceTrackData[] = data.tracks.map((t) => ({
-    name: t.name,
-    type: t.type === "q" ? "q" : "v",
-    times: t.times,
-    values: t.values,
-  }));
-  return { duration: data.duration, world, parentWorld, hipWorldPos, hipParentMatrix, hipParentQuat, tracks };
-}
 
 /** Retarget direto Mixamo/GLB/FBX (+Z) -> explorer.glb (+Z) convertendo offset vertical do Hips via pai da Armature. */
 function retargetFromSource(
@@ -646,9 +628,10 @@ export class SnowCharacter {
 
     this.pivot.add(suitRoot);
 
-    // Fontes obrigatórias + detecção dinâmica dos clipes extras do Mixamo (Injured Walk/Run, Backward, Running Jump, Picking Up, Climbing)
+    // Fontes obrigatórias + detecção dinâmica dos clipes extras do Mixamo
     const clipSources: Partial<Record<LocoState, string>> = {
-      injuredIdle: injuredIdleUrl,
+      idle: idleUrl,
+      injuredIdle: pickOptionalClip(["injured_idle", "injuredidle"]),
       injuredWalk: pickOptionalClip(["injured_walk", "injuredwalk"]),
       injuredRun: pickOptionalClip(["injured_run", "injuredrun", "stumble", "tripping"]),
       walk: walkingUrl,
@@ -679,10 +662,6 @@ export class SnowCharacter {
     );
 
     const retargetedClips: [LocoState, THREE.AnimationClip][] = [];
-    retargetedClips.push([
-      "idle",
-      retargetFromSource(buildSourceFromJson(idleAnimData), dstRest, "idle", { keepInPlaceSway: true }),
-    ]);
 
     for (const [state, fbxScene] of fbxResults) {
       const srcClip = fbxScene.animations[0];
@@ -692,7 +671,7 @@ export class SnowCharacter {
         retargetFromSource(buildSourceFromObject(fbxScene, srcClip), dstRest, state, {
           stripTurnYaw: state === "turnL" || state === "turnR",
           keepJumpLift: state === "jump" || state === "runJump",
-          keepInPlaceSway: state === "injuredIdle" || state === "gather",
+          keepInPlaceSway: state === "idle" || state === "injuredIdle" || state === "gather",
         }),
       ]);
     }
