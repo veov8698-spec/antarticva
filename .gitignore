@@ -1,0 +1,9 @@
+node_modules/
+dist/
+agent-work/
+rig-work/
+qa/output/
+*.tmp
+*.tmpdir/
+.DS_Store
+Thumbs.db
