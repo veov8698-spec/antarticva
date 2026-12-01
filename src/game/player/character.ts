@@ -376,6 +376,12 @@ export class SnowCharacter {
   private spine1Bone: THREE.Bone | null = null;
   private packSwingBone: THREE.Bone | null = null;
   private packSwingRestQ = new THREE.Quaternion();
+  private canteenSwingBone: THREE.Bone | null = null;
+  private canteenSwingRestQ = new THREE.Quaternion();
+  private pouchLSwingBone: THREE.Bone | null = null;
+  private pouchLSwingRestQ = new THREE.Quaternion();
+  private pouchRSwingBone: THREE.Bone | null = null;
+  private pouchRSwingRestQ = new THREE.Quaternion();
   private leftArmBone: THREE.Bone | null = null;
   private leftForeArmBone: THREE.Bone | null = null;
   private rightArmBone: THREE.Bone | null = null;
@@ -412,6 +418,12 @@ export class SnowCharacter {
   private packPitchVel = 0;
   private packRoll = 0;
   private packRollVel = 0;
+  private canteenPitch = 0;
+  private canteenPitchVel = 0;
+  private canteenOut = 0;
+  private canteenOutVel = 0;
+  private pouchBounce = 0;
+  private pouchBounceVel = 0;
   private prevCharYaw = 0;
   private wasOnGround = true;
   private ready = false;
@@ -476,6 +488,12 @@ export class SnowCharacter {
     this.spine1Bone = dstRest.boneByKey.get("Spine1") ?? null;
     this.packSwingBone = dstRest.boneByKey.get("BackpackSwing") ?? null;
     if (this.packSwingBone) this.packSwingRestQ.copy(this.packSwingBone.quaternion);
+    this.canteenSwingBone = dstRest.boneByKey.get("CanteenSwing") ?? null;
+    if (this.canteenSwingBone) this.canteenSwingRestQ.copy(this.canteenSwingBone.quaternion);
+    this.pouchLSwingBone = dstRest.boneByKey.get("PouchLSwing") ?? null;
+    if (this.pouchLSwingBone) this.pouchLSwingRestQ.copy(this.pouchLSwingBone.quaternion);
+    this.pouchRSwingBone = dstRest.boneByKey.get("PouchRSwing") ?? null;
+    if (this.pouchRSwingBone) this.pouchRSwingRestQ.copy(this.pouchRSwingBone.quaternion);
     this.leftArmBone = dstRest.boneByKey.get("LeftArm") ?? null;
     this.leftForeArmBone = dstRest.boneByKey.get("LeftForeArm") ?? null;
     this.rightArmBone = dstRest.boneByKey.get("RightArm") ?? null;
@@ -770,42 +788,82 @@ export class SnowCharacter {
       this.suitRoot.getWorldQuaternion(this.tmpSuitQ);
       this.tmpSuitInvQ.copy(this.tmpSuitQ).invert();
 
-      // Balanço físico realista (mola amortecida) da mochila nas costas ao andar, correr, mancar, pular e girar
-      if (this.packSwingBone) {
-        this.packSwingBone.quaternion.copy(this.packSwingRestQ);
+      // Balanço físico realista (mola amortecida) da mochila, cantil e bolsos do cinto com movimento
+      if (this.packSwingBone || this.canteenSwingBone || this.pouchLSwingBone || this.pouchRSwingBone) {
         const safeDt = clamp(dt, 0.001, 0.05);
-        const speedNorm = clamp(m.speed / 5.4, 0, 1.15);
-        const stepFreq = isRunLike ? 11.0 : m.speed > 0.35 ? 6.8 : 1.6;
+        const speedNorm = clamp(m.speed / 5.2, 0, 1.2);
+        const stepFreq = isRunLike ? 11.2 : m.speed > 0.35 ? 6.8 : 1.5;
         this.packPhase += safeDt * stepFreq;
 
         const dYaw = Math.atan2(Math.sin(yaw - this.prevCharYaw), Math.cos(yaw - this.prevCharYaw));
         this.prevCharYaw = yaw;
         const yawRate = clamp(dYaw / safeDt, -5, 5);
-        const landedKick = !this.wasOnGround && m.onGround ? 1.8 : 0;
+        const landedKick = !this.wasOnGround && m.onGround ? 2.4 : 0;
         this.wasOnGround = m.onGround;
 
-        const windSway = windVec ? clamp(windVec.length() * 0.0015, 0, 0.015) : 0;
+        const windSway = windVec ? clamp(windVec.length() * 0.0018, 0, 0.02) : 0;
         const bounceWave = m.speed > 0.35 ? Math.abs(Math.sin(this.packPhase)) : 0.5 + 0.5 * Math.sin(this.packPhase);
-        const airLift = !m.onGround ? 0.075 : 0;
-        const targetPitch = clamp(
-          0.012 + speedNorm * (0.045 + 0.068 * bounceWave) + airLift + windSway,
-          0,
-          0.16
-        );
-        const targetRoll = clamp(
-          Math.sin(this.packPhase * 0.5) * speedNorm * 0.045 - yawRate * 0.018 - m.slopeRight * 0.03,
-          -0.085,
-          0.085
-        );
+        const airLift = !m.onGround ? 0.11 : 0;
+        const injLimping = m.injured > 0.08 ? 1.18 : 1.0;
 
-        const kSpring = 88;
-        const cDamp = 11.5;
-        this.packPitchVel += ((targetPitch - this.packPitch) * kSpring - this.packPitchVel * cDamp + landedKick * 0.45) * safeDt;
-        this.packPitch = clamp(this.packPitch + this.packPitchVel * safeDt, 0, 0.17);
-        this.packRollVel += ((targetRoll - this.packRoll) * kSpring - this.packRollVel * cDamp) * safeDt;
-        this.packRoll = clamp(this.packRoll + this.packRollVel * safeDt, -0.09, 0.09);
+        const kSpring = 82;
+        const cDamp = 10.2;
 
-        this.rotateBoneInSuitSpace(this.packSwingBone, this.packPitch, 0, this.packRoll);
+        if (this.packSwingBone) {
+          this.packSwingBone.quaternion.copy(this.packSwingRestQ);
+          const targetPitch = clamp(
+            0.015 + speedNorm * (0.075 + 0.115 * bounceWave) * injLimping + airLift + windSway,
+            0,
+            0.23
+          );
+          const targetRoll = clamp(
+            Math.sin(this.packPhase * 0.5) * speedNorm * 0.075 * injLimping - yawRate * 0.026 - m.slopeRight * 0.035,
+            -0.11,
+            0.11
+          );
+          this.packPitchVel += ((targetPitch - this.packPitch) * kSpring - this.packPitchVel * cDamp + landedKick * 0.65) * safeDt;
+          this.packPitch = clamp(this.packPitch + this.packPitchVel * safeDt, 0, 0.24);
+          this.packRollVel += ((targetRoll - this.packRoll) * kSpring - this.packRollVel * cDamp) * safeDt;
+          this.packRoll = clamp(this.packRoll + this.packRollVel * safeDt, -0.12, 0.12);
+          this.rotateBoneInSuitSpace(this.packSwingBone, this.packPitch, 0, this.packRoll);
+        }
+
+        if (this.canteenSwingBone) {
+          this.canteenSwingBone.quaternion.copy(this.canteenSwingRestQ);
+          const targetCanteenPitch = clamp(
+            Math.sin(this.packPhase) * speedNorm * 0.14 * injLimping + speedNorm * 0.04,
+            -0.18,
+            0.20
+          );
+          const targetCanteenOut = clamp(
+            0.02 + speedNorm * (0.06 + 0.10 * bounceWave) + Math.max(0, -yawRate) * 0.03 + airLift * 0.9,
+            0,
+            0.22
+          );
+          this.canteenPitchVel += ((targetCanteenPitch - this.canteenPitch) * 95 - this.canteenPitchVel * 8.5) * safeDt;
+          this.canteenPitch = clamp(this.canteenPitch + this.canteenPitchVel * safeDt, -0.20, 0.22);
+          this.canteenOutVel += ((targetCanteenOut - this.canteenOut) * 95 - this.canteenOutVel * 9.0 + landedKick * 0.55) * safeDt;
+          this.canteenOut = clamp(this.canteenOut + this.canteenOutVel * safeDt, 0, 0.24);
+          this.rotateBoneInSuitSpace(this.canteenSwingBone, this.canteenPitch, 0, this.canteenOut);
+        }
+
+        if (this.pouchLSwingBone || this.pouchRSwingBone) {
+          const targetPouch = clamp(
+            -(0.01 + speedNorm * (0.045 + 0.075 * bounceWave) + airLift * 0.6),
+            -0.14,
+            0
+          );
+          this.pouchBounceVel += ((targetPouch - this.pouchBounce) * 110 - this.pouchBounceVel * 11.0 - landedKick * 0.4) * safeDt;
+          this.pouchBounce = clamp(this.pouchBounce + this.pouchBounceVel * safeDt, -0.15, 0);
+          if (this.pouchLSwingBone) {
+            this.pouchLSwingBone.quaternion.copy(this.pouchLSwingRestQ);
+            this.rotateBoneInSuitSpace(this.pouchLSwingBone, this.pouchBounce, 0, this.packRoll * 0.35);
+          }
+          if (this.pouchRSwingBone) {
+            this.pouchRSwingBone.quaternion.copy(this.pouchRSwingRestQ);
+            this.rotateBoneInSuitSpace(this.pouchRSwingBone, this.pouchBounce * 0.9, 0, this.packRoll * 0.35);
+          }
+        }
       }
 
       if (m.state === "gather" && !this.actions.has("gather")) {
