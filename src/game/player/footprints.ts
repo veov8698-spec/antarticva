@@ -82,7 +82,7 @@ export class FootprintField {
 
   /** o vento suaviza e preenche as marcas lentamente */
   decay(wind01: number, snowfall: number) {
-    const p = 0.12 + wind01 * 0.5 + snowfall * 0.6;
+    const p = 0.05 + wind01 * 0.28 + snowfall * 0.38;
     let changed = false;
     for (let n = 0; n < 12; n++) {
       const r = this.decayRow; this.decayRow = (this.decayRow + 1) % RES;

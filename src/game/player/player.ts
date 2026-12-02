@@ -763,6 +763,7 @@ export class Player {
     const run = this.mode === "run" || this.locoState === "injuredRun";
     const heading = this.speed > 0.4 ? Math.atan2(-this.vel.x, -this.vel.z) : this.charYaw;
 
+    const sinkComp = this.sink + (this.crouch ? 0.26 : 0);
     const handleFoot = (
       fp: THREE.Vector3,
       wasDown: boolean,
@@ -770,10 +771,10 @@ export class Player {
       otherH: number,
     ): { down: boolean; age: number } => {
       const gY = this.ground(fp.x, fp.z);
-      const h = fp.y - gY;
+      const h = fp.y + sinkComp - gY;
       let nextAge = age + dt;
-      const lifted = h > 0.13;
-      const planted = h < 0.10 || (nextAge > (run ? 0.32 : 0.46) && h <= otherH + 0.02);
+      const lifted = h > 0.075;
+      const planted = h < 0.055 || (nextAge > (run ? 0.30 : 0.42) && h <= otherH + 0.02);
       if (wasDown && lifted) {
         return { down: false, age: nextAge };
       }
@@ -781,7 +782,7 @@ export class Player {
         nextAge = 0;
         this.events.step?.(s.kind, run, s.powder);
         if (snowy) {
-          const depth = (0.055 + 0.25 * soft * soft + 0.04) * (run ? 1.48 : 1.05) * (this.crouch ? 0.85 : 1);
+          const depth = clamp((0.08 + 0.24 * soft * soft + 0.04) * (run ? 1.48 : 1.08) * (this.crouch ? 0.85 : 1), 0.06, 0.34);
           this.foot.stamp(fp.x, fp.z, heading, depth, run ? 0.37 : 0.32, 0.125);
           const nPuff = run ? 9 : 4;
           this.particles.emitPuff(
@@ -802,8 +803,8 @@ export class Player {
       return { down: wasDown, age: nextAge };
     };
 
-    const hL = footL.y - this.ground(footL.x, footL.z);
-    const hR = footR.y - this.ground(footR.x, footR.z);
+    const hL = footL.y + sinkComp - this.ground(footL.x, footL.z);
+    const hR = footR.y + sinkComp - this.ground(footR.x, footR.z);
     const resL = handleFoot(footL, this.footLDown, this.footStepAgeL, hR);
     const resR = handleFoot(footR, this.footRDown, this.footStepAgeR, hL);
     this.footLDown = resL.down;

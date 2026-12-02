@@ -29,12 +29,21 @@ export function Hud({ h, showPerf }: { h: HudState; showPerf: boolean }) {
         <div aria-hidden="true" className="pointer-events-none fixed left-1/2 top-1/2 z-10 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/60 bg-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.3),0_1px_4px_rgba(0,0,0,0.8)]" />
       )}
 
-      {/* bússola e região */}
+      {/* bússola, relógio e região */}
       {!h.cutsceneActive && (
         <div className="ant-hud-block ant-hud-compass pointer-events-none fixed left-4 top-3 z-10 select-none rounded-xl px-3 py-2 text-white">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[22px] font-light tabular-nums tracking-wide">{Math.round(h.heading)}°</span>
-            <span className="text-[12px] font-semibold tracking-[0.2em] text-sky-100">{dir}</span>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[22px] font-light tabular-nums tracking-wide">{Math.round(h.heading)}°</span>
+              <span className="text-[12px] font-semibold tracking-[0.2em] text-sky-100">{dir}</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/35 px-2 py-0.5 text-sky-100">
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 text-sky-300" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <circle cx="8" cy="8" r="6.2" />
+                <path d="M8 4.4V8l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="text-[14px] font-medium tabular-nums tracking-wider text-white">{fmtHour(h.hour)}</span>
+            </div>
           </div>
           <div className="mt-0.5 truncate text-[12px] leading-5 tracking-wide text-white/85" title={h.region}>{h.region}</div>
           {modeLabel && <div className="mt-1 text-[10.5px] font-medium uppercase tracking-[0.18em] text-sky-200">{modeLabel}</div>}

@@ -110,7 +110,7 @@ const FRAG_BLOCK = /* glsl */ `
   // ---- pegadas (mapa de deformação dinâmico) ----
   vec2 fuv = (wp.xz - uFootRect.xy) / uFootRect.z;
   float te = 1.0 / 1024.0;
-  float fFade = smoothstep(22., 14., length(wp.xz - uCamPos.xz));
+  float fFade = smoothstep(28., 15., length(wp.xz - uCamPos.xz));
   float dC = texture2D(uFoot, fuv).r;
   float dL = texture2D(uFoot, fuv - vec2(te, 0.)).r, dR = texture2D(uFoot, fuv + vec2(te, 0.)).r;
   float dD = texture2D(uFoot, fuv - vec2(0., te)).r, dU = texture2D(uFoot, fuv + vec2(0., te)).r;
@@ -120,7 +120,7 @@ const FRAG_BLOCK = /* glsl */ `
   vec3 Np = N;
   Np.xz += snowW * snowPert;
   Np += rockW * rockPert * (1.0 - rockIce * 0.45) + iceW * icePert + rockW * rockIce * iceD.xyz * 0.50;
-  Np.xz -= fGrad * 2.45 * fFade * snowW;
+  Np.xz -= fGrad * 2.85 * fFade * snowW;
   Np = normalize(Np);
 
   // ---- albedo: neve (Snow010A + variação sutil sem estourar bloom ou perder relevo ao sol) ----
@@ -176,7 +176,7 @@ const FRAG_BLOCK = /* glsl */ `
 
   vec3 albedo = snowW * snowC + rockW * rockC + iceW * iceC;
   albedo *= mix(0.5, 1.0, smoothstep(0.0, 1.0, wp.y));
-  albedo = mix(albedo, albedo * vec3(0.54, 0.66, 0.88), smoothstep(0.0, 0.36, fAmt) * 0.92);
+  albedo = mix(albedo, albedo * vec3(0.46, 0.60, 0.86), smoothstep(0.0, 0.28, fAmt) * 0.94);
   diffuseColor.rgb = albedo;
 
   float snowRoughTex = texture2D(uTexSnowRough, uvS).r;
